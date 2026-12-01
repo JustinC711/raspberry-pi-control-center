@@ -1,7 +1,7 @@
 
 # Raspberry Pi 5 Control Center
 
-A custom-built Raspberry Pi 5 dashboard combining real-time system monitoring, Windows gaming PC telemetry, and an astronomy-inspired touchscreen interface.
+A custom-built Raspberry Pi 5 dashboard combining real-time system monitoring, Windows gaming PC telemetry, and a minimalist ultrawide touchscreen interface.
 
 ## Dashboard Preview
 
@@ -17,12 +17,16 @@ This project is also a hands-on learning experience focused on Linux, Python, ne
 
 - Live Raspberry Pi CPU temperature and usage monitoring
 - Raspberry Pi memory, storage, and uptime statistics
+- Live Raspberry Pi network upload and download monitoring
 - Windows gaming PC CPU and GPU telemetry using LibreHardwareMonitor
+- Windows GPU video memory (VRAM) monitoring
 - Moon phase and illumination information
-- Custom astronomy-inspired interface with animated stars
-- Navigation sections for Home, PC Controls, Astronomy, and Homelab
-- Touchscreen-oriented ultrawide layout
+- Minimalist interface with progressive scenic backgrounds
+- Three navigation sections: Home, PC Controls, and Homelab
+- Touchscreen-oriented ultrawide layout (2560 × 720)
 - Environment-based configuration for Windows telemetry credentials
+- Configurable hardware sensor IDs and network interface
+- Public configuration template for simplified installation
 
 ## Hardware
 
@@ -60,9 +64,10 @@ JavaScript requests updated information from the backend and displays it in the 
 ### Requirements
 
 - Raspberry Pi running Raspberry Pi OS
-- Python 3.13 and pip
+- Python 3.13, pip, and venv
 - Git
-- Optional: Windows gaming PC running LibreHardwareMonitor
+- Internet connection for initial setup
+- Optional: Windows PC running LibreHardwareMonitor
 
 ### 1. Clone the Repository
 
@@ -84,20 +89,76 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-### 4. Configure Windows Telemetry (Optional)
+### 4. Download Required Astronomy Data
 
-The backend uses these environment variables:
-
-```env
-PC_MONITOR_URL=http://YOUR_PC_IP:8085
-PC_MONITOR_PASSWORD=YOUR_PASSWORD
+```bash
+python scripts/setup_astronomy.py
 ```
 
-Store configuration in a local `.env` file and never commit credentials to GitHub.
+This utility downloads and validates the DE421 ephemeris file required for moon phase and illumination calculations.
 
-Windows telemetry requires LibreHardwareMonitor's HTTP server and appropriate local firewall permissions.
+The data file is stored locally and excluded from Git.
 
-### 5. Start the Dashboard
+### 5. Create a Local Configuration
+
+```bash
+cp -n .env.example .env
+chmod 600 .env
+```
+
+The `.env.example` file provides a public configuration template with placeholder credentials and default settings.
+
+Edit your local `.env` file to match your environment.
+
+Never commit your actual `.env` file to GitHub.
+
+### 6. Configure Windows Telemetry (Optional)
+
+On the Windows PC:
+
+1. Install and launch LibreHardwareMonitor.
+2. Enable its HTTP server.
+3. Configure authentication credentials.
+4. Restrict incoming firewall access to the Raspberry Pi.
+
+Update the following variables in your local `.env` file:
+
+| Variable | Description |
+|---|---|
+| `PC_MONITOR_URL` | LibreHardwareMonitor JSON endpoint |
+| `PC_MONITOR_USERNAME` | Authentication username |
+| `PC_MONITOR_PASSWORD` | Authentication password |
+| `PC_SENSOR_CPU_TEMP` | CPU temperature sensor ID |
+| `PC_SENSOR_CPU_USAGE` | CPU usage sensor ID |
+| `PC_SENSOR_GPU_TEMP` | GPU temperature sensor ID |
+| `PC_SENSOR_GPU_USAGE` | GPU usage sensor ID |
+| `PC_SENSOR_VRAM_USED` | Used GPU memory sensor ID |
+| `PC_SENSOR_VRAM_TOTAL` | Total GPU memory sensor ID |
+
+Hardware sensor IDs vary between systems. Inspect the LibreHardwareMonitor JSON response to identify the appropriate SensorId values for your hardware.
+
+Windows telemetry is optional. If it is not needed, leave `PC_MONITOR_URL` and `PC_MONITOR_PASSWORD` empty.
+
+### 7. Configure the Network Interface
+
+List available network interfaces:
+
+```bash
+ip -br link
+```
+
+Set `NETWORK_INTERFACE` in your local `.env` file to the interface you want to monitor.
+
+Common interfaces:
+
+- `eth0` — Ethernet
+- `wlan0` — Wi-Fi
+
+The default interface is `eth0`.
+
+Network statistics represent traffic passing through the selected Raspberry Pi interface, not total household network traffic.
+
+### 8. Start the Dashboard
 
 ```bash
 python server.py
@@ -109,21 +170,36 @@ Open the dashboard locally on the Raspberry Pi:
 http://127.0.0.1:8000
 ```
 
-**Note:** The astronomy feature may require a local `de421.bsp` ephemeris file, which is not included in this repository. Setup instructions for this data file are still being finalized.
+### 9. Verify the Backend
+
+From another terminal on the Raspberry Pi:
+
+```bash
+curl http://127.0.0.1:8000/stats
+curl http://127.0.0.1:8000/temp
+curl http://127.0.0.1:8000/network
+curl http://127.0.0.1:8000/pc-stats
+```
+
+Windows telemetry may return HTTP 503 when the Windows PC is offline, unconfigured, or LibreHardwareMonitor is unavailable.
 
 ## Security Considerations
 
-- The dashboard server binds to `127.0.0.1` by default.
-- Windows telemetry credentials are loaded from local configuration rather than hardcoded into source files.
-- `.gitignore` excludes sensitive configuration, virtual environments, and backup files.
-- SSH key authentication and firewall rules restrict remote access.
-- Git history has been scanned for accidentally committed secrets.
+- The dashboard server binds exclusively to `127.0.0.1`.
+- Windows telemetry credentials are stored in local configuration rather than hardcoded into source files.
+- Private configuration files are excluded from Git.
+- The public `.env.example` file contains placeholder credentials only.
+- Local configuration file permissions should be restricted to the owner.
+- SSH key authentication and firewall rules are used in the development environment to restrict remote access.
+- Windows telemetry access should be restricted to the Raspberry Pi through firewall rules.
+- Git history has previously been scanned for accidentally committed secrets.
+- Windows telemetry currently uses HTTP Basic Authentication over HTTP, which does not encrypt credentials or transmitted data.
+- Encrypted device communication is planned for future development.
 - The dashboard is intended for local use, not direct public internet exposure.
 
 ## Planned Features
 
 - Interactive Windows PC controls
-- Expanded astronomy dashboard
 - Homelab and network monitoring
 - Touchscreen navigation improvements
 - Ambient display mode

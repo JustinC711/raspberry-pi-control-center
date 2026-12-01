@@ -9,6 +9,7 @@ __pycache__/
 # Private configuration
 .env
 .env.*
+!.env.example
 *.key
 *.pem
 

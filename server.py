@@ -79,7 +79,7 @@ def get_moon_data():
 
 def get_pc_stats():
     url = os.environ.get("PC_MONITOR_URL")
-    username = "pi-monitor"
+    username = os.environ.get("PC_MONITOR_USERNAME", "pi-monitor")
     password = os.environ.get("PC_MONITOR_PASSWORD")
 
     if not url or not password:
@@ -110,13 +110,30 @@ def get_pc_stats():
 
     walk(data)
 
+    sensor_mapping = {
+        "cpu_temp": os.environ.get(
+            "PC_SENSOR_CPU_TEMP", "/intelcpu/0/temperature/22"
+        ),
+        "cpu_usage": os.environ.get(
+            "PC_SENSOR_CPU_USAGE", "/intelcpu/0/load/0"
+        ),
+        "gpu_temp": os.environ.get(
+            "PC_SENSOR_GPU_TEMP", "/gpu-nvidia/0/temperature/0"
+        ),
+        "gpu_usage": os.environ.get(
+            "PC_SENSOR_GPU_USAGE", "/gpu-nvidia/0/load/0"
+        ),
+        "vram_used": os.environ.get(
+            "PC_SENSOR_VRAM_USED", "/gpu-nvidia/0/smalldata/1"
+        ),
+        "vram_total": os.environ.get(
+            "PC_SENSOR_VRAM_TOTAL", "/gpu-nvidia/0/smalldata/2"
+        )
+    }
+
     return {
-        "cpu_temp": sensors.get("/intelcpu/0/temperature/22"),
-        "cpu_usage": sensors.get("/intelcpu/0/load/0"),
-        "gpu_temp": sensors.get("/gpu-nvidia/0/temperature/0"),
-        "gpu_usage": sensors.get("/gpu-nvidia/0/load/0"),
-        "vram_used": sensors.get("/gpu-nvidia/0/smalldata/1"),
-        "vram_total": sensors.get("/gpu-nvidia/0/smalldata/2")
+        name: sensors.get(sensor_id)
+        for name, sensor_id in sensor_mapping.items()
     }
 
 network_previous = {}
@@ -127,7 +144,8 @@ def get_network_stats():
     global network_previous
 
     with network_lock:
-        counters = psutil.net_io_counters(pernic=True).get("eth0")
+        interface = os.environ.get("NETWORK_INTERFACE", "eth0")
+        counters = psutil.net_io_counters(pernic=True).get(interface)
         now = time.monotonic()
 
         if counters is None:
